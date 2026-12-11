@@ -547,7 +547,8 @@ class WikipediaPage(object):
   @property
   def images(self):
     '''
-    List of URLs of images on the page.
+    List of URLs of images on the page, in the order they appear on it.
+    Images not shown in the page body (for example audio files) come last.
     '''
 
     if not hasattr(self, '_images'):
@@ -567,6 +568,8 @@ class WikipediaPage(object):
           raise RequestError('Wikipedia returned malformed image metadata')
         if 'url' in info[0]:
           images.append(_required(info[0], 'url', str))
+      if len(images) > 1:
+        images = _page_order(images, self.html())
       self._images = images
 
     return list(self._images)
@@ -742,6 +745,25 @@ def _required(mapping, key, expected_type):
   if not isinstance(mapping, dict) or not isinstance(mapping.get(key), expected_type):
     raise RequestError('Wikipedia returned a missing or malformed {}'.format(key))
   return mapping[key]
+
+
+def _image_key(url):
+  """Identify a file by its upload path, so a thumbnail matches its original."""
+  parts = [unquote(part) for part in urlsplit(url).path.split('/') if part and part != 'thumb']
+  if 'wikipedia' not in parts:
+    return None
+  start = parts.index('wikipedia') + 1
+  key = parts[start:start + 4]
+  return tuple(key) if len(key) == 4 else None
+
+
+def _page_order(urls, html):
+  """Sort image URLs by where they first appear in the page HTML."""
+  positions = {}
+  for img in BeautifulSoup(html, 'html.parser').find_all('img', src=True):
+    positions.setdefault(_image_key(img['src']), len(positions))
+  positions.pop(None, None)
+  return sorted(urls, key=lambda url: positions.get(_image_key(url), len(positions)))
 
 
 def _page_data(response, pageid=None):
