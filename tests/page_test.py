@@ -118,6 +118,8 @@ class TestPage(unittest.TestCase):
 
   def test_images(self):
     """Test the list of image URLs."""
+    # The historical fixtures have no page HTML; page order is covered in test_pages.py.
+    self.celtuce._html = self.cyclone._html = ''
     self.assertEqual(sorted(self.celtuce.images), mock_data['data']["celtuce.images"])
     self.assertEqual(sorted(self.cyclone.images), mock_data['data']["cyclone.images"])
 

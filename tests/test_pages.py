@@ -109,6 +109,25 @@ def test_images_skip_missing_file_url(transport):
     assert p.images == ["https://example.org/a.png"]
 
 
+def test_images_follow_page_order(transport):
+    p = load(transport)
+    base = "https://upload.wikimedia.org/wikipedia/commons/"
+    alphabetical = [base + "1/1a/A_screenshot.png", base + "2/2b/B%C3%BCrger.jpg",
+                    base + "3/3c/Sound.ogg", base + "4/4d/Z_logo.svg"]
+    html = ('<img src="//upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Z_logo.svg/120px-Z_logo.svg.png">'
+            '<img src="//upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Bürger.jpg/220px-Bürger.jpg">'
+            '<img src="/static/images/icon.png">'
+            '<img src="//upload.wikimedia.org/wikipedia/commons/1/1a/A_screenshot.png">')
+    transport.responses = [
+        {"query": {"pages": {str(i): {"imageinfo": [{"url": url}]} for i, url in enumerate(alphabetical)}}},
+        {"parse": {"text": {"*": html}}},
+    ]
+    expected = [alphabetical[3], alphabetical[1], alphabetical[0], alphabetical[2]]
+    assert p.images == expected
+    assert p.images == expected
+    assert len(transport.calls) == 3
+
+
 def test_links_continuation(transport):
     p = load(transport)
     first = record(links=[{"title": "Moon"}]); first["continue"] = {"plcontinue": "1|0|Mars", "continue": "||"}
